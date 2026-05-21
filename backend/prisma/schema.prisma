@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String        @id @default(cuid())
+  name           String
+  token          String        @unique @default(cuid())
+  createdAt      DateTime      @default(now())
+  hostedRooms    Room[]        @relation("HostedRooms")
+  participations Participant[]
+  submissions    Submission[]
+  scores         Score[]
+}
+
+model Room {
+  id           String        @id @default(cuid())
+  code         String        @unique
+  challenge    String
+  status       RoomStatus    @default(WAITING)
+  hostId       String
+  host         User          @relation("HostedRooms", fields: [hostId], references: [id])
+  createdAt    DateTime      @default(now())
+  participants Participant[]
+  rounds       Round[]
+}
+
+model Participant {
+  id          String       @id @default(cuid())
+  userId      String
+  roomId      String
+  eliminated  Boolean      @default(false)
+  joinedAt    DateTime     @default(now())
+  user        User         @relation(fields: [userId], references: [id])
+  room        Room         @relation(fields: [roomId], references: [id])
+  submissions Submission[]
+  scores      Score[]
+
+  @@unique([userId, roomId])
+}
+
+model Round {
+  id          String       @id @default(cuid())
+  roomId      String
+  number      Int
+  status      RoundStatus  @default(ACTIVE)
+  startedAt   DateTime     @default(now())
+  endedAt     DateTime?
+  room        Room         @relation(fields: [roomId], references: [id])
+  submissions Submission[]
+}
+
+model Submission {
+  id            String   @id @default(cuid())
+  prompt        String
+  userId        String
+  roomId        String
+  roundId       String
+  participantId String
+  createdAt     DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id])
+  participant Participant @relation(fields: [participantId], references: [id])
+  round       Round       @relation(fields: [roundId], references: [id])
+
+  job    Job?
+  scores Score[]
+}
+
+model Job {
+  id           String    @id @default(cuid())
+  submissionId String    @unique
+  status       JobStatus @default(QUEUED)
+  result       String?
+  error        String?
+  attempts     Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  submission   Submission @relation(fields: [submissionId], references: [id])
+}
+
+model Score {
+  id            String      @id @default(cuid())
+  points        Int
+  comment       String?
+  userId        String
+  submissionId  String
+  participantId String
+  createdAt     DateTime    @default(now())
+  user          User        @relation(fields: [userId], references: [id])
+  submission    Submission  @relation(fields: [submissionId], references: [id])
+  participant   Participant @relation(fields: [participantId], references: [id])
+}
+
+enum RoomStatus {
+  WAITING
+  ACTIVE
+  FINISHED
+}
+
+enum RoundStatus {
+  ACTIVE
+  FINISHED
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  TIMED_OUT
+}
